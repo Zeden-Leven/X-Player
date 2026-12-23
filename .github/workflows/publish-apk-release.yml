@@ -1,0 +1,51 @@
+name: Publish APK Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Workflow run ID containing x-player-universal-foss-debug artifact
+        required: true
+        type: string
+      tag_name:
+        description: Release tag name
+        required: true
+        default: v1.0.0-xplayer
+        type: string
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download built APK artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p dist
+          gh run download "${{ inputs.run_id }}" -R "${{ github.repository }}" -n x-player-universal-foss-debug -D dist
+          mv dist/*.apk dist/X-Player-universal-foss-debug.apk
+          ls -lh dist/
+
+      - name: Create GitHub Release with direct APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ inputs.tag_name }}" dist/X-Player-universal-foss-debug.apk \
+            -R "${{ github.repository }}" \
+            --title "X Player v1.0.0 (Offline Debug APK)" \
+            --latest \
+            --notes "Offline, local-file-based X Player built from Convx.
+
+          ### What's included
+          - **App Name:** X Player (debug build: \`X Player Debug\`)
+          - **Logo:** X keyboard keycap logo across launcher icons, adaptive variants, and in-app marks
+          - **Bottom Navigation:** **Songs** and **Search** only
+          - **100% Offline:** Verified via \`aapt2 dump permissions\` — \`INTERNET\`, \`ACCESS_NETWORK_STATE\`, \`CHANGE_WIFI_STATE\`, \`FOREGROUND_SERVICE_DATA_SYNC\`, and \`REQUEST_INSTALL_PACKAGES\` are completely removed. Local \`content://\` and \`file://\` audio playback only.
+          - **UI:** Existing Convx glass UI, player, themes, animations, and settings preserved.
+
+          ### Install
+          Download \`X-Player-universal-foss-debug.apk\` directly on your Android phone and tap it to install (or run \`adb install -r X-Player-universal-foss-debug.apk\`)."

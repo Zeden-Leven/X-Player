@@ -73,7 +73,6 @@ internal class AppIntentRouter(
             duration = -1,
             thumbnailUrl = null,
             explicit = false,
-            isLocalFile = true,
         )
         val item = androidx.media3.common.MediaItem.Builder()
             .setMediaId(uriString)

@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Convx Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
  */
@@ -74,7 +74,7 @@ class LocalSearchViewModel(
             query,
             filter,
             context.dataStore.data.map {
-                ((it[HideVideoSongsKey] ?: false) || (it[DataSaverEnabledKey] ?: false)) to (it[LocalOnlyModeKey] == true)
+                ((it[HideVideoSongsKey] ?: false) || (it[DataSaverEnabledKey] ?: false)) to true
             }.distinctUntilChanged()
         ) { query, filter, preferences ->
             Triple(query, filter, preferences)

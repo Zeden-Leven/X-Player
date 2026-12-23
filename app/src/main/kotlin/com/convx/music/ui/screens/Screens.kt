@@ -94,15 +94,15 @@ sealed class Screens(
     companion object {
         // Keep Listen Together out of the tab pager to avoid showing it during tab switches.
         // Lazy initialization avoids reading singleton routes before their objects initialize.
-        val MainScreens: List<Screens> by lazy { listOf(Home, Search, Radio, Library) }
+        val MainScreens: List<Screens> by lazy { listOf(Songs, Search) }
 
         /**
-         * Local-only mode promotes [Songs] and omits online destinations.
+         * Offline local-only app: bottom navigation contains only [Songs] and [Search].
          */
-        fun mainScreens(localOnly: Boolean): List<Screens> =
-            if (localOnly) listOf(Home, Songs, Search, Library) else MainScreens
+        fun mainScreens(@Suppress("UNUSED_PARAMETER") localOnly: Boolean): List<Screens> =
+            MainScreens
 
-        /** Every route that counts as a tab root, in either mode. */
-        val MainRoutes: Set<String> by lazy { (MainScreens + Songs).map { it.route }.toSet() }
+        /** Every route that counts as a tab root. */
+        val MainRoutes: Set<String> by lazy { MainScreens.map { it.route }.toSet() }
     }
 }

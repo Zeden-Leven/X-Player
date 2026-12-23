@@ -70,6 +70,8 @@ class LyricsHelper(
     ): LyricsWithProvider {
         currentLyricsJob?.cancel()
 
+        // Offline local-only build: never fetch lyrics over the network.
+        // Local embedded/LRC lyrics are still loaded from the database and files.
         if (!hasNetworkConnection()) {
             return LyricsWithProvider(LYRICS_NOT_FOUND, "Unknown")
         }
@@ -187,12 +189,7 @@ class LyricsHelper(
     /** MediaStore content IDs cannot be used by providers that require a YouTube video ID. */
     private fun isLocalSong(id: String): Boolean = id.startsWith("content://")
 
-    private fun hasNetworkConnection(): Boolean = try {
-        networkConnectivity.isCurrentlyConnected()
-    } catch (_: Exception) {
-        // Proceed when the connectivity probe itself fails.
-        true
-    }
+    private fun hasNetworkConnection(): Boolean = false
 
     private fun List<LyricsProvider>.usableFor(isLocalSong: Boolean): List<LyricsProvider> =
         if (!isLocalSong) this else filterNot(LyricsProvider::requiresVideoId)

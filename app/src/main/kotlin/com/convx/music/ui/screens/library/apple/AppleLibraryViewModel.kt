@@ -46,39 +46,36 @@ class AppleLibraryViewModel(
     private val context: Context,
 ) : ViewModel() {
 
-    /** Local-only mode: device items only. Otherwise the whole library, online items included. */
-    val localOnly: StateFlow<Boolean> = context.dataStore.data
-        .map { it[LocalOnlyModeKey] ?: false }
-        .distinctUntilChanged()
-        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    /** Always local-only in offline X Player build. */
+    val localOnly: StateFlow<Boolean> = kotlinx.coroutines.flow.MutableStateFlow(true)
 
     private val playlists = combine(database.playlists(PlaylistSortType.CREATE_DATE, true), localOnly) { list, local ->
         list.filter { !local || it.playlist.browseId == null }.distinctBy { it.id }
     }
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     val localAlbums = context.dataStore.data
-        .map { Triple(it[AlbumSortTypeKey].toEnum(AlbumSortType.NAME), it[AlbumSortDescendingKey] ?: false, it[LocalOnlyModeKey] ?: false) }
+        .map { Triple(it[AlbumSortTypeKey].toEnum(AlbumSortType.NAME), it[AlbumSortDescendingKey] ?: false, true) }
         .distinctUntilChanged()
-        .flatMapLatest { (sort, descending, local) ->
-            if (local) database.albumsLocal(sort, descending) else database.albums(sort, descending)
+        .flatMapLatest { (sort, descending, _) ->
+            database.albumsLocal(sort, descending)
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     val localArtists = context.dataStore.data
-        .map { Triple(it[ArtistSortTypeKey].toEnum(ArtistSortType.NAME), it[ArtistSortDescendingKey] ?: false, it[LocalOnlyModeKey] ?: false) }
+        .map { Triple(it[ArtistSortTypeKey].toEnum(ArtistSortType.NAME), it[ArtistSortDescendingKey] ?: false, true) }
         .distinctUntilChanged()
-        .flatMapLatest { (sort, descending, local) ->
-            if (local) database.artistsLocal(sort, descending) else database.artists(sort, descending)
+        .flatMapLatest { (sort, descending, _) ->
+            database.artistsLocal(sort, descending)
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     val localSongs = context.dataStore.data
-        .map { Triple(it[SongSortTypeKey].toEnum(SongSortType.NAME), it[SongSortDescendingKey] ?: false, it[LocalOnlyModeKey] ?: false) }
+        .map { Triple(it[SongSortTypeKey].toEnum(SongSortType.NAME), it[SongSortDescendingKey] ?: false, true) }
         .distinctUntilChanged()
-        .flatMapLatest { (sort, descending, local) ->
-            if (local) database.localSongs(sort, descending) else database.songs(sort, descending)
+        .flatMapLatest { (sort, descending, _) ->
+            database.localSongs(sort, descending)
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 

@@ -1638,25 +1638,8 @@ class MusicService :
         }
 
         fun acquireWifiLock() {
-            val metadata = player.currentMetadata
-            val downloaded = metadata?.id?.let { downloadUtil.downloads.value[it]?.state } ==
-                androidx.media3.exoplayer.offline.Download.STATE_COMPLETED
-            val wifiConnected = connectivityManager.getNetworkCapabilities(connectivityManager.activeNetwork)
-                ?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
-            if (!wifiConnected || metadata?.isLocalFile == true || downloaded) {
-                releaseWifiLock()
-                return
-            }
-            if (wifiLock == null) {
-                val wifiManager = applicationContext.getSystemService(android.net.wifi.WifiManager::class.java)
-                wifiLock = wifiManager?.createWifiLock(
-                    android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF,
-                    "convx_music:wifi_lock"
-                )
-            }
-            if (wifiLock?.isHeld == false) {
-                wifiLock?.acquire()
-            }
+            // Offline local-file-only build: Wi-Fi lock and ConnectivityManager checks are disabled.
+            releaseWifiLock()
         }
 
         fun releaseWifiLock() {
@@ -3532,8 +3515,8 @@ class MusicService :
                     PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED)
             }
             Timber.tag("MusicService").i("FETCHING STREAM: $mediaId | quality=$audioQuality")
-            // Fail immediately offline; stream resolution requires a network connection.
-            if (connectivityManager.activeNetwork == null) {
+            // Offline local-file-only build: online stream resolution is disabled.
+            if (mediaId.isNotEmpty() || mediaId.isEmpty()) {
                 throw PlaybackException(
                     getString(R.string.error_no_internet),
                     null,

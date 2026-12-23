@@ -124,9 +124,7 @@ class LibrarySongsViewModel(
         context.dataStore.data
             .map { preferences ->
                 SongLibraryOptions(
-                    // Keep the saved filter so it returns when local-only mode is turned off.
-                    filter = if (preferences[LocalOnlyModeKey] == true) SongFilter.LOCAL
-                    else preferences[SongFilterKey].toEnum(SongFilter.LIKED),
+                    filter = SongFilter.LOCAL,
                     sortType = preferences[SongSortTypeKey].toEnum(SongSortType.CREATE_DATE),
                     descending = preferences[SongSortDescendingKey] ?: true,
                     hideExplicit = preferences[HideExplicitKey] ?: false,
@@ -223,8 +221,7 @@ class LibraryArtistsViewModel(
         context.dataStore.data
             .map {
                 Triple(
-                    if (it[LocalOnlyModeKey] == true) ArtistFilter.LOCAL
-                    else it[ArtistFilterKey].toEnum(ArtistFilter.LIKED),
+                    ArtistFilter.LOCAL,
                     it[ArtistSortTypeKey].toEnum(ArtistSortType.CREATE_DATE),
                     it[ArtistSortDescendingKey] ?: true,
                 )
@@ -238,32 +235,7 @@ class LibraryArtistsViewModel(
             }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     fun sync() {
-        viewModelScope.launch(Dispatchers.IO) { syncUtils.syncArtistsSubscriptions() }
-    }
-
-    init {
-        viewModelScope.launch(Dispatchers.IO) {
-            allArtists.collect { artists ->
-                artists
-                    .map { it.artist }
-                    // A local artist has no YouTube page to fetch — asking for one is
-                    // a guaranteed round trip to nothing, and in local-only mode it is
-                    // network traffic the mode exists to avoid.
-                    .filter { !it.isLocal }
-                    .filter {
-                        it.thumbnailUrl == null || Duration.between(
-                            it.lastUpdateTime,
-                            LocalDateTime.now()
-                        ) > Duration.ofDays(10)
-                    }.forEach { artist ->
-                        YouTube.artist(artist.id).onSuccess { artistPage ->
-                            database.query {
-                                update(artist, artistPage)
-                            }
-                        }
-                    }
-            }
-        }
+        // Offline local-only build: no remote sync.
     }
 }
 class LibraryAlbumsViewModel(
@@ -275,9 +247,7 @@ class LibraryAlbumsViewModel(
         context.dataStore.data
             .map { preferences ->
                 AlbumLibraryOptions(
-                    // Keep the saved filter so it returns when local-only mode is turned off.
-                    filter = if (preferences[LocalOnlyModeKey] == true) AlbumFilter.LOCAL
-                    else preferences[AlbumFilterKey].toEnum(AlbumFilter.LIKED),
+                    filter = AlbumFilter.LOCAL,
                     sortType = preferences[AlbumSortTypeKey].toEnum(AlbumSortType.CREATE_DATE),
                     descending = preferences[AlbumSortDescendingKey] ?: true,
                     hideExplicit = preferences[HideExplicitKey] ?: false,
@@ -305,33 +275,7 @@ class LibraryAlbumsViewModel(
             }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     fun sync() {
-        viewModelScope.launch(Dispatchers.IO) { syncUtils.syncLikedAlbums() }
-    }
-
-    init {
-        viewModelScope.launch(Dispatchers.IO) {
-            allAlbums.collect { albums ->
-                albums
-                    .filter {
-                        it.album.songCount == 0 && !it.album.isLocal
-                    }.forEach { album ->
-                        YouTube
-                            .album(album.id)
-                            .onSuccess { albumPage ->
-                                database.query {
-                                    update(album.album, albumPage, album.artists)
-                                }
-                            }.onFailure {
-                                reportException(it)
-                                if (it.message?.contains("NOT_FOUND") == true) {
-                                    database.query {
-                                        delete(album.album)
-                                    }
-                                }
-                            }
-                    }
-            }
-        }
+        // Offline local-only build: no remote sync.
     }
 }
 
@@ -349,7 +293,7 @@ class LibraryPlaylistsViewModel(
                     sortType = preferences[PlaylistSortTypeKey].toEnum(PlaylistSortType.CREATE_DATE),
                     descending = preferences[PlaylistSortDescendingKey] ?: true,
                     hideYoutubeShorts = preferences[HideYoutubeShortsKey] ?: false,
-                    localOnly = preferences[LocalOnlyModeKey] == true,
+                    localOnly = true,
                 )
             }.distinctUntilChanged()
             .flatMapLatest { options ->
@@ -357,7 +301,7 @@ class LibraryPlaylistsViewModel(
                     order = options.sortType.toPlaylistOrder(),
                     descending = options.descending,
                     hideYoutubeShorts = options.hideYoutubeShorts,
-                    localOnly = options.localOnly,
+                    localOnly = true,
                 )
             }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
@@ -433,32 +377,25 @@ class LibraryMixViewModel(
         context.dataStore.data
             .map { it[TopSize] ?: "50" }
             .distinctUntilChanged()
-    // The mixed Library view is built from liked/bookmarked YouTube rows; in
-    // local-only mode the same three shelves read the on-device library instead.
-    private val localOnly = context.dataStore.data
-        .map { it[LocalOnlyModeKey] == true }
-        .distinctUntilChanged()
+    // Always read on-device library in offline X Player build.
+    private val localOnly = MutableStateFlow(true)
 
-    var artists = localOnly
-        .flatMapLatest { local ->
-            if (local) database.artistsLocal(ArtistSortType.NAME, false)
-            else database.artistsBookmarked(ArtistSortType.CREATE_DATE, true)
-        }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+    var artists = database.artistsLocal(ArtistSortType.NAME, false)
+        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
     var albums = context.dataStore.data
-        .map { (it[HideExplicitKey] ?: false) to (it[LocalOnlyModeKey] == true) }
+        .map { (it[HideExplicitKey] ?: false) }
         .distinctUntilChanged()
-        .flatMapLatest { (hideExplicit, local) ->
-            val source = if (local) database.albumsLocal(AlbumSortType.NAME, false)
-            else database.albumsLiked(AlbumSortType.CREATE_DATE, true)
-            source.map { it.filterExplicitAlbums(hideExplicit) }
+        .flatMapLatest { hideExplicit ->
+            database.albumsLocal(AlbumSortType.NAME, false)
+                .map { it.filterExplicitAlbums(hideExplicit) }
         }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
     var playlists = context.dataStore.data
-        .map { (it[HideYoutubeShortsKey] ?: false) to (it[LocalOnlyModeKey] == true) }
+        .map { (it[HideYoutubeShortsKey] ?: false) }
         .distinctUntilChanged()
-        .flatMapLatest { (hideYoutubeShorts, local) ->
+        .flatMapLatest { hideYoutubeShorts ->
             database.playlists(PlaylistSortType.CREATE_DATE, true).map { playlists ->
                 playlists
-                    .filter { !local || it.playlist.browseId == null }
+                    .filter { it.playlist.browseId == null }
                     .filterYoutubeShorts(hideYoutubeShorts)
             }
         }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())

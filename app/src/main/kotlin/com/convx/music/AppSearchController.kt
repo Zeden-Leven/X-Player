@@ -111,28 +111,21 @@ fun rememberAppSearchController(
     var searchKeyboardActive by keyboardActive
     val sourceState = rememberEnumPreference(SearchSourceKey, SearchSource.ONLINE)
     var storedSearchSource by sourceState
-    // Keep the online preference so it is restored when local-only mode ends.
-    val searchSource = if (localOnlyMode) SearchSource.LOCAL else storedSearchSource
+    // Always use local file search in offline mode.
+    val searchSource = SearchSource.LOCAL
     val searchFocusRequester = remember { FocusRequester() }
     // Hold the target visual state until navigation completes its transition.
     val visualOverride = remember { mutableStateOf<Boolean?>(null) }
     var searchVisualOverride by visualOverride
 
     val onSearch: (String) -> Unit = remember(
-        localOnlyMode,
-        navController,
         ioScope,
         searchHistoryCommands,
         searchHistorySettings,
     ) {
         { searchQuery ->
             if (searchQuery.isNotEmpty()) {
-                // Local results are already shown live, so submitting only saves history.
-                if (!localOnlyMode) navController.openSearchResults(searchQuery) {
-                    // launchSingleTop can drop a new query because args share one destination ID.
-                    popUpTo("search/{query}") { inclusive = true }
-                }
-
+                // Local results are shown live, so submitting only saves history.
                 if (shouldRecordSearchQuery(searchQuery, searchHistorySettings)) {
                     ioScope.launch(Dispatchers.IO) {
                         searchHistoryCommands.record(searchQuery)
@@ -171,7 +164,7 @@ fun rememberAppSearchController(
             }
         }
     }
-    return remember(queryState, keyboardActive, sourceState, visualOverride, searchFocusRequester, searchSource, localOnlyMode, onSearch, enterSearch, exitSearch) {
+    return remember(queryState, keyboardActive, sourceState, visualOverride, searchFocusRequester, onSearch, enterSearch, exitSearch) {
         AppSearchController(
             query = queryState,
             keyboardActive = keyboardActive,
@@ -179,7 +172,7 @@ fun rememberAppSearchController(
             visualOverride = visualOverride,
             focusRequester = searchFocusRequester,
             searchSource = searchSource,
-            canToggleSource = !localOnlyMode,
+            canToggleSource = false,
             onSearch = onSearch,
             enterSearch = enterSearch,
             exitSearch = exitSearch,

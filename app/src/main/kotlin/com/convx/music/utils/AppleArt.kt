@@ -30,7 +30,7 @@ sealed interface AppleArtQuery {
 
 object AppleArt {
     @Volatile
-    var enabled: Boolean = true
+    var enabled: Boolean = false
 
     /** Null when not looked up yet this session; otherwise the cached answer (value null = no match). */
     fun peek(query: AppleArtQuery): AppleMusicCatalog.Cached<AppleArtwork>? = when (query) {

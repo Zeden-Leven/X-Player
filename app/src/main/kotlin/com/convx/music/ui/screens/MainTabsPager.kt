@@ -18,9 +18,7 @@ import com.convx.music.ui.screens.settings.SettingsScreen
 
 /** Main pager pages in tab-bar order. Search is an overlay, not a pager page. */
 val MainTabsScreens = listOf(
-    Screens.Home,
-    Screens.Library,
-    Screens.Settings,
+    Screens.Songs,
 )
 
 const val MainTabsRoute = "main_tabs"
@@ -67,6 +65,8 @@ fun MainTabsPager(
         userScrollEnabled = false,
     ) { page ->
         when (MainTabsScreens.getOrNull(page)) {
+            Screens.Songs -> com.convx.music.ui.screens.library.LocalSongsScreen(navController)
+
             Screens.Home -> HomeRoute(navController = navController, snackbarHostState = snackbarHostState)
 
             Screens.Library -> LibraryScreen(navController)

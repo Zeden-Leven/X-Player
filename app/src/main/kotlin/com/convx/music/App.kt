@@ -96,7 +96,7 @@ class App : Application(), SingletonImageLoader.Factory {
         com.convx.music.canvas.AppleMusicCatalog.cacheDir = filesDir.resolve("apple_catalog")
         com.convx.music.core.UpdateNotificationHelper.cancelUpdateNotification(this)
         // Eclipse addons identify clients by UA; they require "Convx/<app-version>".
-        com.music.spine.ModuleManager.userAgent = "Convx/${BuildConfig.VERSION_NAME}"
+        com.music.spine.ModuleManager.userAgent = "XPlayer/${BuildConfig.VERSION_NAME}"
 
         // StrictMode: debug-only, catches main-thread IO before it ships.
         // Release untouched — zero behavior change there.
@@ -142,7 +142,7 @@ class App : Application(), SingletonImageLoader.Factory {
 
         CrashHandler.install(this)
 
-        CipherDeobfuscator.initialize(this)
+        // Offline local-only build: cipher deobfuscation is unused.
 
         if (BuildConfig.DEBUG) {
             Timber.plant(Timber.DebugTree())
@@ -163,16 +163,9 @@ class App : Application(), SingletonImageLoader.Factory {
 
     private val deferredInitializationStarted = AtomicBoolean(false)
 
-    /** Optional integrations start only after the activity has drawn and Main is idle. */
+    /** Optional integrations disabled in offline local-only build. */
     internal fun initializeAfterFirstDraw() {
         if (!deferredInitializationStarted.compareAndSet(false, true)) return
-        applicationScope.launch(Dispatchers.IO) {
-            val loaded = runCatching { com.music.spotify.nativecore.NativeBridge.initContext(this@App) }
-            Timber.tag("SpotifyEngine").i(
-                if (loaded.isSuccess) "native engine loaded" else "native engine unavailable: ${loaded.exceptionOrNull()}",
-            )
-            com.convx.music.playback.smart.DemucsModel.autoDownloadIfWanted(this@App)
-        }
     }
 
     /** Mirrors session keys in MMKV to avoid a blocking DataStore read during startup. */
@@ -267,15 +260,7 @@ class App : Application(), SingletonImageLoader.Factory {
                 .map { it[VisitorDataKey] }
                 .distinctUntilChanged()
                 .collect { visitorData ->
-                    // A blank value is not "no account", it is a broken one: it still
-                    // gets sent as an empty X-Goog-Visitor-Id and YouTube rejects every
-                    // request. Treat it as absent so a fresh one is fetched and stored.
                     YouTube.visitorData = visitorData?.takeIf { it.isNotBlank() && it != "null" }
-                        ?: YouTube.visitorData().getOrNull()?.also { newVisitorData ->
-                            dataStore.edit { settings ->
-                                settings[VisitorDataKey] = newVisitorData
-                            }
-                        }
                     cacheAuthValue(VisitorDataKey, YouTube.visitorData)
                 }
         }
@@ -285,78 +270,13 @@ class App : Application(), SingletonImageLoader.Factory {
                 .map { it[DataSyncIdKey] }
                 .distinctUntilChanged()
                 .collect { dataSyncId ->
-                    // Keep the full sync ID; truncating it resets channel selection.
                     YouTube.dataSyncId = dataSyncId
                     cacheAuthValue(DataSyncIdKey, dataSyncId)
                 }
         }
 
         applicationScope.launch(Dispatchers.IO) {
-            dataStore.data
-                .map { it[InnerTubeCookieKey] }
-                .distinctUntilChanged()
-                .collect { cookie ->
-                    try {
-                        YouTube.cookie = cookie?.takeIf { it.isNotBlank() && it != "null" }
-                        cacheAuthValue(InnerTubeCookieKey, cookie)
-                    } catch (e: Exception) {
-                        Timber.e(e, "Could not parse cookie. Clearing existing cookie.")
-                        forgetAccount(this@App)
-                    }
-                }
-        }
-
-        applicationScope.launch(Dispatchers.IO) {
-            dataStore.data
-                .map { it[LastFMSessionKey] }
-                .distinctUntilChanged()
-                .collect { session ->
-                    try {
-                        LastFM.sessionKey = session
-                    } catch (e: Exception) {
-                        Timber.e("Error while loading last.fm session key. %s", e.message)
-                    }
-                }
-        }
-
-        applicationScope.launch(Dispatchers.IO) {
-            dataStore.data
-                .map { Triple(it[ContentCountryKey], it[ContentLanguageKey], it[AppLanguageKey]) }
-                .distinctUntilChanged()
-                .collect { (contentCountry, contentLanguage, appLanguage) ->
-                    val systemLocale = Locale.getDefault()
-                    val effectiveAppLocale = appLanguage
-                        ?.takeUnless { it == SYSTEM_DEFAULT }
-                        ?.let { Locale.forLanguageTag(it) }
-                        ?: systemLocale
-
-                    YouTube.locale = YouTubeLocale(
-                        gl = contentCountry?.takeIf { it != SYSTEM_DEFAULT }
-                            ?: effectiveAppLocale.country.takeIf { it in CountryCodeToName }
-                            ?: systemLocale.country.takeIf { it in CountryCodeToName }
-                            ?: "US",
-                        hl = contentLanguage?.takeIf { it != SYSTEM_DEFAULT }
-                            ?: effectiveAppLocale.toLanguageTag().takeIf { it in LanguageCodeToName }
-                            ?: effectiveAppLocale.language.takeIf { it in LanguageCodeToName }
-                            ?: "en"
-                    )
-                }
-        }
-
-        applicationScope.launch(Dispatchers.IO) {
-            dataStore.data
-                .map { it[IpVersionKey] }
-                .distinctUntilChanged()
-                .collect { ipVersion ->
-                    YouTube.ipVersion = ipVersion?.toEnum(defaultValue = IpVersion.AUTO) ?: IpVersion.AUTO
-                }
-        }
-
-        applicationScope.launch(Dispatchers.IO) {
-            dataStore.data
-                .map { (it[AppleArtworkKey] ?: true) && it[DataSaverEnabledKey] != true }
-                .distinctUntilChanged()
-                .collect { com.convx.music.utils.AppleArt.enabled = it }
+            com.convx.music.utils.AppleArt.enabled = false
         }
     }
 

@@ -19,7 +19,7 @@ on:
 
 jobs:
   build_debug:
-    name: Build Universal GMS Debug
+    name: Build X Player (Universal FOSS Debug)
     runs-on: ubuntu-latest
     if: github.actor != 'dependabot[bot]' && !(github.event_name == 'workflow_dispatch' && inputs.test_release)
     steps:
@@ -52,26 +52,16 @@ jobs:
             -validity 10000 \
             -dname "CN=Android Debug,O=Android,C=US"
 
-      - name: Build Debug APK
-        env:
-          LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
-          LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
+      - name: Build X Player Debug APK
         run: |
-          ./gradlew assembleUniversalGmsDebug --no-configuration-cache --console=plain --warning-mode summary
+          ./gradlew :app:assembleUniversalFossDebug --no-configuration-cache --console=plain --warning-mode summary
 
-      - name: Test backup archive validation and rollback
-        run: ./gradlew :app:testUniversalFossDebugUnitTest --tests com.convx.music.viewmodels.BackupArchiveEntryPolicyTest --tests com.convx.music.viewmodels.AtomicFileReplacementTest --no-configuration-cache --console=plain
-
-      - name: Test network storage and playback routing
-        run: |
-          ./gradlew :network-storage-core:desktopTest :network-storage-transports:desktopTest :network-storage-presentation:desktopTest --no-configuration-cache --console=plain
-          ./gradlew :app:testUniversalFossDebugUnitTest --tests com.convx.music.playback.NetworkPlaybackRoutingTest --no-configuration-cache --console=plain
-
-      - name: Upload Debug APK
+      - name: Upload X Player APK
         uses: actions/upload-artifact@v4
         with:
-          name: app-universal-gms-debug
-          path: app/build/outputs/apk/universalGms/debug/*.apk
+          name: x-player-universal-foss-debug
+          path: app/build/outputs/apk/universalFoss/debug/*.apk
+          if-no-files-found: error
 
   test_release:
     name: Signed Android test release

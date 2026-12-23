@@ -352,23 +352,15 @@ internal fun AppRootContent(
             }
 
             val openSearchOnLaunch = remember {
-                (tabOpenedFromShortcut ?: defaultOpenTab) == NavigationTab.SEARCH
+                tabOpenedFromShortcut == NavigationTab.SEARCH
             }
             val initialMainTabRoute = remember {
-                when (tabOpenedFromShortcut ?: defaultOpenTab) {
-                    NavigationTab.HOME, NavigationTab.SEARCH -> Screens.Home.route
-                    NavigationTab.LIBRARY -> Screens.Library.route
-                }
+                Screens.Songs.route
             }
 
             val topLevelScreens = remember {
                 listOf(
-                    Screens.Home.route,
-                    Screens.Library.route,
-                    Screens.Radio.route,
                     Screens.Songs.route,
-                    Screens.Explore.route,
-                    Screens.ListenTogether.route,
                     "settings",
                 )
             }
@@ -811,12 +803,8 @@ internal fun AppRootContent(
                     }
                 }
 
-                val onSearchLongClick: () -> Unit = remember(navController) {
-                    {
-                        navController.navigate("recognition") {
-                            launchSingleTop = true
-                        }
-                    }
+                val onSearchLongClick: () -> Unit = remember {
+                    {}
                 }
 
                 val navBarTotalHeight = bottomInset + NavigationBarHeight
@@ -970,7 +958,6 @@ internal fun AppRootContent(
                             )
                         }
 
-                        com.convx.music.ui.component.DonationPromptHost()
                         // Keep full-screen tools clear of the rail overlay.
 
                         if (showRail && !isSettingsRoute && currentRoute != "ambient_mode") {
@@ -981,11 +968,7 @@ internal fun AppRootContent(
                                 listenTogetherInTopBar, navController, onLibraryFilterChange,
                             )
 
-                            val railItems = listOf(Screens.Search, Screens.Home) +
-                                navigationItems.filter { it == Screens.Songs } +
-                                listOf(Screens.Explore) +
-                                navigationItems.filter { it == Screens.Radio } +
-                                listOf(Screens.Library)
+                            val railItems = listOf(Screens.Search, Screens.Songs)
                             val visibleRailItems = railItems.filter { it in floatingNavigationItems }
                             val onRailClick: (Screens, Boolean) -> Unit = { screen, selected ->
                                 if (screen == Screens.Library) {
@@ -1271,13 +1254,6 @@ internal fun AppRootContent(
                     }
                 }
             } // Box end
-
-                com.convx.music.core.updater.FloatingUpdaterHost(
-                    visible = currentRoute == "home" && playerBottomSheetState.progress == 0f &&
-                        !LocalMenuState.current.isVisible && !LocalBottomSheetPageState.current.isVisible,
-                    backdrop = menuBackdrop,
-                    onDetails = { navController.navigate("update") { launchSingleTop = true } },
-                )
 
             // menuBackdrop records the entire preceding Box, including the player.
             // Keep the same glass material over the expanded player as over Home.

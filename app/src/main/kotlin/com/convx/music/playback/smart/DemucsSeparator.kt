@@ -134,19 +134,9 @@ object DemucsModel {
      * download on. Called at startup and when the switch is turned on; an interrupted download
      * resumes from where it stopped.
      */
-    suspend fun autoDownloadIfWanted(context: Context, enabled: Boolean? = null) {
-        val prefs = context.dataStore.data.first()
-        // [enabled] answers for a switch flipped just now, before its preference write has landed.
-        if ((enabled ?: prefs[DemucsAutoDownloadKey]) != true || isInstalled(context) || !onUnmeteredNetwork(context)) return
-        install(context, prefs[DemucsModelUrlKey]?.takeIf { it.isNotBlank() } ?: DEFAULT_URL)
-    }
+    suspend fun autoDownloadIfWanted(@Suppress("UNUSED_PARAMETER") context: Context, @Suppress("UNUSED_PARAMETER") enabled: Boolean? = null) = Unit
 
-    private fun onUnmeteredNetwork(context: Context): Boolean {
-        val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        val capabilities = connectivity.getNetworkCapabilities(connectivity.activeNetwork) ?: return false
-        return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) &&
-            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-    }
+    private fun onUnmeteredNetwork(@Suppress("UNUSED_PARAMETER") context: Context): Boolean = false
 }
 
 /**

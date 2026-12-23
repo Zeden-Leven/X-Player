@@ -51,35 +51,53 @@ internal class AppIntentRouter(
     }
 
     fun handleDeepLinkIntent(intent: Intent, navController: NavHostController) {
-        if (intent.getBooleanExtra("open_update", false)) {
-            intent.removeExtra("open_update")
-            navController.navigate("update") { launchSingleTop = true }
-            return
-        }
+        intent.removeExtra("open_update")
         if (handleDebugIntent(intent, navController)) return
 
-        val uri = intent.data ?: intent.extras?.getString(Intent.EXTRA_TEXT)?.toUri() ?: return
+        val uri = intent.data ?: return
         intent.data = null
-        intent.removeExtra(Intent.EXTRA_TEXT)
-        routeSharedLink(uri, navController)
-    }
-
-    private fun routeSharedLink(uri: Uri, navController: NavHostController) {
-        if (openPartyInvite(uri, navController)) return
-        if (joinListenRoom(uri)) return
-
-        when (uri.pathSegments.firstOrNull()) {
-            "playlist" -> openPlaylist(uri, navController)
-            "browse", "album" -> cleanId(uri.lastPathSegment)?.let { browseId ->
-                navController.navigate("album/$browseId") { launchSingleTop = true }
-            }
-            "channel", "c", "artist" -> cleanId(uri.lastPathSegment)?.let { artistId ->
-                navController.navigate("artist/$artistId") { launchSingleTop = true }
-            }
-            "search" -> openSearch(uri, navController)
-            else -> openYouTubeLink(uri)
+        if (uri.scheme.equals("content", ignoreCase = true) || uri.scheme.equals("file", ignoreCase = true)) {
+            playLocalAudioUri(uri)
         }
     }
+
+    private fun playLocalAudioUri(uri: Uri) {
+        val playerConnection = currentPlayerConnection() ?: return
+        val fallbackTitle = uri.lastPathSegment?.substringAfterLast('/')?.substringBeforeLast('.')?.ifBlank { null }
+            ?: activity.getString(R.string.songs)
+        val uriString = uri.toString()
+        val metadata = com.convx.music.models.MediaMetadata(
+            id = uriString,
+            title = fallbackTitle,
+            artists = emptyList(),
+            duration = -1,
+            thumbnailUrl = null,
+            explicit = false,
+            isLocalFile = true,
+        )
+        val item = androidx.media3.common.MediaItem.Builder()
+            .setMediaId(uriString)
+            .setUri(uri)
+            .setTag(metadata)
+            .setMediaMetadata(
+                androidx.media3.common.MediaMetadata.Builder()
+                    .setTitle(fallbackTitle)
+                    .setDisplayTitle(fallbackTitle)
+                    .setMediaType(androidx.media3.common.MediaMetadata.MEDIA_TYPE_MUSIC)
+                    .setIsBrowsable(false)
+                    .setIsPlayable(true)
+                    .build()
+            )
+            .build()
+        playerConnection.playQueue(
+            com.convx.music.playback.queues.ListQueue(
+                title = fallbackTitle,
+                items = listOf(item),
+            )
+        )
+    }
+
+    private fun routeSharedLink(@Suppress("UNUSED_PARAMETER") uri: Uri, @Suppress("UNUSED_PARAMETER") navController: NavHostController) = Unit
 
     /** `convx://party/CODE?server=...` opens the Party screen, which joins the code on arrival. */
     private fun openPartyInvite(uri: Uri, navController: NavHostController): Boolean {

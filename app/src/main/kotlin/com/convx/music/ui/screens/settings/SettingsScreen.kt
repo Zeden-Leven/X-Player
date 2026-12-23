@@ -100,11 +100,10 @@ private val updateLink = SettingsLink("Software Update", R.drawable.network_upda
 
 /** The root, grouped the way the categories are read: what you hear, what you see, your stuff, help. */
 private val rootGroups = listOf(
-    listOf(listenTogetherLink),
     listOf(SettingsHubs.player.asLink(), SettingsHubs.playback.asLink(), SettingsHubs.appearance.asLink()),
-    listOf(SettingsHubs.library.asLink(), SettingsHubs.accounts.asLink()),
+    listOf(SettingsHubs.library.asLink()),
     listOf(SettingsHubs.privacy.asLink(), historyLink, statsLink),
-    listOf(updateLink, SettingsHubs.help.asLink()),
+    listOf(SettingsHubs.help.asLink()),
 )
 
 /** Wider than this, the root becomes a sidebar with the chosen category beside it. */
@@ -116,11 +115,6 @@ fun SettingsScreen(
     navController: NavController,
     scrollBehavior: TopAppBarScrollBehavior,
 ) {
-    val context = LocalContext.current
-    val updateAvailable = getUpdateAvailableState(context) && getAutoUpdateCheckSetting(context)
-    val homeViewModel: HomeViewModel = koinViewModel()
-    val accountName by homeViewModel.accountName.collectAsStateWithLifecycle()
-    val accountImageUrl by homeViewModel.accountImageUrl.collectAsStateWithLifecycle()
     val onAction = rememberSettingsActionHandler(navController)
 
     var query by rememberSaveable { mutableStateOf("") }
@@ -129,7 +123,7 @@ fun SettingsScreen(
 
     BoxWithConstraints(Modifier.fillMaxSize().background(IosTheme.colors.systemGroupedBackground)) {
         val split = maxWidth >= SplitWidth
-        val trailing: (SettingsLink) -> String? = { if (it == updateLink && updateAvailable) "1" else null }
+        val trailing: (SettingsLink) -> String? = { null }
 
         val rootList: @Composable (Boolean) -> Unit = { sidebar ->
             SettingsLazyPage(
@@ -139,17 +133,10 @@ fun SettingsScreen(
                 maxContentWidth = if (sidebar) 10_000.dp else 720.dp,
                 listState = rememberLazyListState(),
             ) {
-                item("profile") {
-                    ProfileCard(accountName, accountImageUrl) { navController.navigate("settings/account") }
-                }
-                if (query.isBlank()) item("localOnly") {
-                    Spacer(Modifier.height(20.dp))
-                    LocalOnlyRow()
-                }
                 if (query.isBlank()) {
                     rootGroups.forEachIndexed { i, links ->
                         item("group$i") {
-                            Spacer(Modifier.height(if (i == 0) 20.dp else 28.dp))
+                            Spacer(Modifier.height(if (i == 0) 4.dp else 28.dp))
                             SettingsLinkCard(
                                 title = null,
                                 links = links,

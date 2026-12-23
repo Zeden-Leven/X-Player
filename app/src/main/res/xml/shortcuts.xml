@@ -10,14 +10,4 @@
             android:targetClass="com.convx.music.MainActivity"
             android:targetPackage="com.convx.music" />
     </shortcut>
-    <shortcut
-        android:enabled="true"
-        android:icon="@drawable/shortcut_library"
-        android:shortcutId="library"
-        android:shortcutShortLabel="@string/filter_library">
-        <intent
-            android:action="com.convx.music.action.LIBRARY"
-            android:targetClass="com.convx.music.MainActivity"
-            android:targetPackage="com.convx.music" />
-    </shortcut>
 </shortcuts>

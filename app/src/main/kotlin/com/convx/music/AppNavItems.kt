@@ -28,27 +28,16 @@ class AppNavItems(
 
 @Composable
 fun rememberAppNavItems(): AppNavItems {
-    val (listenTogetherInTopBar) = rememberPreference(ListenTogetherInTopBarKey, defaultValue = true)
-    // Read once here because both navigation bars use this preference.
-    val (localOnlyMode) = rememberPreference(LocalOnlyModeKey, false)
-    val (hiddenNavigationRoutes) = rememberPreference(HiddenNavigationRoutesKey, "")
-    val hiddenRoutes = remember(hiddenNavigationRoutes) {
-        hiddenNavigationRoutes.lineSequence().map(String::trim).filter(String::isNotEmpty).toSet()
-    }
-    val navigationItems = remember(listenTogetherInTopBar, localOnlyMode, hiddenRoutes) {
-        val screens = Screens.mainScreens(localOnlyMode)
-        val visible = if (listenTogetherInTopBar) {
-            screens.filter { it != Screens.ListenTogether }
-        } else {
-            screens
-        }
-        visible.filter { it == Screens.Search || it.route !in hiddenRoutes }
-    }
-    // Explore is only shown in the floating navigation bar, and is online-only.
-    val floatingNavigationItems = remember(navigationItems, localOnlyMode, hiddenRoutes) {
-        if (localOnlyMode || Screens.Explore.route in hiddenRoutes) navigationItems else navigationItems + Screens.Explore
-    }
-    return remember(listenTogetherInTopBar, localOnlyMode, navigationItems, floatingNavigationItems) {
-        AppNavItems(listenTogetherInTopBar, localOnlyMode, navigationItems, floatingNavigationItems)
+    // Always run completely offline on device files only.
+    val localOnlyMode = true
+    val navigationItems = remember { listOf(Screens.Songs, Screens.Search) }
+    val floatingNavigationItems = navigationItems
+    return remember(navigationItems, floatingNavigationItems) {
+        AppNavItems(
+            listenTogetherInTopBar = false,
+            localOnlyMode = localOnlyMode,
+            navigationItems = navigationItems,
+            floatingNavigationItems = floatingNavigationItems,
+        )
     }
 }

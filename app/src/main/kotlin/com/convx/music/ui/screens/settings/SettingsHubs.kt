@@ -107,12 +107,8 @@ object SettingsHubs {
                         "Style, fonts, size, glow and blur", "flamingo font size glow blur apple music standard"),
                     SettingsLink("Text & layout", R.drawable.lyrics, { systemOrange }, route("settings/appearance"),
                         "Text size, spacing and full-screen lyrics", "size spacing fullscreen"),
-                    SettingsLink("Sources & priority", R.drawable.lyrics, { systemBlue }, route("settings/content/advanced"),
-                        "Choose and order lyric providers", "provider youlyplus paxsenix lrclib"),
                     SettingsLink("Romanization", R.drawable.translate, { systemTeal }, route("settings/content/romanization"),
                         "Show lyrics in Latin letters", "japanese korean chinese cyrillic"),
-                    SettingsLink("AI translation", R.drawable.translate, { systemPurple }, route("settings/ai"),
-                        "Provider, model and target language", "openrouter deepl api key"),
                 ),
             ),
         ),
@@ -137,7 +133,7 @@ object SettingsHubs {
                     SettingsLink("Queue & autoplay", R.drawable.queue_music, { systemOrange }, route("settings/player"),
                         "Persistent queue, similar songs, shuffle memory", "persistent queue autoplay similar shuffle repeat"),
                     SettingsLink("Bluetooth & output", R.drawable.cast, { systemIndigo }, route("settings/player"),
-                        "Resume on connect, pause when muted, Cast", "bluetooth cast chromecast mute"),
+                        "Resume on connect, pause when muted", "bluetooth mute"),
                 ),
             ),
             SettingsLinkGroup(
@@ -145,9 +141,6 @@ object SettingsHubs {
                 listOf(
                     SettingsLink("Advanced playback", R.drawable.settings, { systemGray }, route("settings/player/advanced"),
                         "Offload, bit-perfect and queue rules", "offload bit perfect duplicates history duration"),
-                    SettingsLink("JioSaavn", R.drawable.music_note, { systemTeal }, route("settings/player/jio"), "Streaming source settings"),
-                    SettingsLink("AI DJ analysis", R.drawable.equalizer, { systemPurple }, route("ai_dj_set"),
-                        "Analyze songs and build a mix", "bpm key mix analysis"),
                 ),
             ),
         ),
@@ -171,8 +164,7 @@ object SettingsHubs {
                     SettingsLink("Font", R.drawable.alphabet_cyrillic, { systemGray }, route("settings/appearance/font"), "App typeface"),
                     SettingsLink("App icon", R.drawable.convx_logo, { systemBlue }, route("settings/appearance/appicon"), "Home screen icon"),
                     SettingsLink("Layout & home", R.drawable.sliders, { systemGreen }, route("settings/appearance"),
-                        "Language, default tab, density, home", "language default tab density refresh rate"),
-                    SettingsLink("Home feed order", R.drawable.sliders, { systemOrange }, route("settings/home_feed_order"), "Arrange home sections"),
+                        "Language, density and layout", "language density refresh rate"),
                 ),
             ),
             SettingsLinkGroup(
@@ -186,52 +178,21 @@ object SettingsHubs {
     )
 
     val library = SettingsHub(
-        "library", "Library & Content", R.drawable.music_note, { systemOrange },
+        "library", "Library & Folders", R.drawable.music_note, { systemOrange },
         listOf(
-            SettingsLinkGroup(
-                "Content",
-                listOf(
-                    SettingsLink("Region & filters", R.drawable.language, { systemBlue }, route("settings/content"),
-                        "Language, country, explicit, Shorts, data saver", "language country explicit shorts data saver video"),
-                    SettingsLink("Artist pages & home", R.drawable.music_note, { systemPink }, route("settings/content/advanced"),
-                        "Artist videos, quick picks, chart length", "artist background video quick picks"),
-                ),
-            ),
             SettingsLinkGroup(
                 "Local music",
                 listOf(
                     SettingsLink("Music folders", R.drawable.music_note, { systemOrange }, route("settings/player/local_folders"), "Choose folders to scan", "local files"),
                     SettingsLink("Scan local files", R.drawable.search, { systemGreen }, route("settings/scan_music"), "Find songs on this device"),
-                    SettingsLink("Network storage", R.drawable.storage, { systemGray }, route("settings/network_storage"), "SMB and WebDAV shares", "smb webdav nas"),
                 ),
-            ),
-            SettingsLinkGroup(
-                null,
-                listOf(SettingsLink("Modules", R.drawable.link, { systemBlue }, route("settings/modules"), "Music sources and add-ons", "plugins extensions")),
             ),
         ),
     )
 
     val accounts = SettingsHub(
         "accounts", "Accounts & Services", R.drawable.account, { systemGreen },
-        listOf(
-            SettingsLinkGroup(
-                "Accounts",
-                listOf(
-                    SettingsLink("YouTube Music", R.drawable.account, { systemRed }, route("settings/account"), "Sign-in, sync and ListenBrainz", "login youtube sync listenbrainz"),
-                    SettingsLink("Spotify", R.drawable.spotify, { systemGreen }, route("settings/spotify"), "Connect and import playlists", "import"),
-                    SettingsLink("Apple Music import", R.drawable.playlist_add, { systemRed }, SettingsAction.AppleMusicImport, "Import playlists from a link or export", "apple music playlist import export"),
-                    SettingsLink("Discord", R.drawable.discord, { systemIndigo }, route("settings/integrations/discord"), "Listening status", "rich presence"),
-                    SettingsLink("Last.fm", R.drawable.music_note, { systemRed }, route("settings/integrations/lastfm"), "Scrobbling", "scrobble"),
-                ),
-            ),
-            SettingsLinkGroup(
-                "Services",
-                listOf(
-                    SettingsLink("Network & proxy", R.drawable.wifi_proxy, { systemGray }, route("settings/network"), "IP version and proxy", "proxy ipv6 ipv4 network"),
-                ),
-            ),
-        ),
+        emptyList(),
     )
 
     val privacy = SettingsHub(
@@ -263,7 +224,7 @@ object SettingsHubs {
         ),
     )
 
-    val all = listOf(player, playback, appearance, library, accounts, privacy, help)
+    val all = listOf(player, playback, appearance, library, privacy, help)
 
     fun byId(id: String?) = all.firstOrNull { it.id == id }
 }

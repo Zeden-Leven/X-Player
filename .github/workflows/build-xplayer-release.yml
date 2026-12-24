@@ -1,0 +1,141 @@
+name: Build X Player Release APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: Release tag name
+        required: true
+        default: v2.0.5-xplayer
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build_release:
+    name: Build X Player (Universal FOSS Release)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Set Up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-disabled: true
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Prepare release keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE }}
+          STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          mkdir -p app/keystore
+          if [ -n "${KEYSTORE_BASE64:-}" ] && [ -n "${STORE_PASSWORD:-}" ] && [ -n "${KEY_ALIAS:-}" ] && [ -n "${KEY_PASSWORD:-}" ]; then
+            echo "Using repository release signing secrets."
+            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > app/keystore/release.keystore
+            echo "SIGN_STORE_PASSWORD=$STORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "SIGN_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+            echo "SIGN_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
+          else
+            echo "Generating ephemeral release keystore for this build."
+            PASS="$(openssl rand -hex 24)"
+            echo "::add-mask::$PASS"
+            keytool -genkeypair -v \
+              -keystore app/keystore/release.keystore \
+              -storetype PKCS12 \
+              -storepass "$PASS" \
+              -alias xplayer \
+              -keypass "$PASS" \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=X Player,O=X Player,C=IN"
+            echo "SIGN_STORE_PASSWORD=$PASS" >> "$GITHUB_ENV"
+            echo "SIGN_KEY_ALIAS=xplayer" >> "$GITHUB_ENV"
+            echo "SIGN_KEY_PASSWORD=$PASS" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build X Player Release APK
+        env:
+          STORE_PASSWORD: ${{ env.SIGN_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ env.SIGN_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ env.SIGN_KEY_PASSWORD }}
+        run: |
+          ./gradlew :app:assembleUniversalFossRelease \
+            --no-configuration-cache \
+            --console=plain \
+            --warning-mode summary \
+            -x lint
+
+      - name: Verify APK signature, label, and offline permissions
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          apks=(app/build/outputs/apk/universalFoss/release/*.apk)
+          test "${#apks[@]}" -eq 1
+          cp "${apks[0]}" dist/X-Player.apk
+          BT_DIR="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)"
+          "$BT_DIR/apksigner" verify --verbose dist/X-Player.apk
+          echo "=== BADGING ==="
+          "$BT_DIR/aapt2" dump badging dist/X-Player.apk | grep -E "^(package:|application-label:|application-debuggable)" || true
+          echo "=== PERMISSIONS ==="
+          "$BT_DIR/aapt2" dump permissions dist/X-Player.apk
+          if "$BT_DIR/aapt2" dump permissions dist/X-Player.apk | grep -qE "android\.permission\.(INTERNET|ACCESS_NETWORK_STATE|CHANGE_WIFI_STATE|REQUEST_INSTALL_PACKAGES|FOREGROUND_SERVICE_DATA_SYNC)"; then
+            echo "::error::Unexpected network/update permission found in release APK!"
+            exit 1
+          fi
+          (cd dist && sha256sum X-Player.apk > SHA256SUMS.txt)
+          ls -lh dist/
+
+      - name: Upload Release APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: x-player-universal-foss-release
+          path: dist/
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="${{ inputs.tag_name }}"
+          SIZE_MB="$(du -m dist/X-Player.apk | cut -f1)"
+          if gh release view "$TAG" -R "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/X-Player.apk dist/SHA256SUMS.txt -R "${{ github.repository }}" --clobber
+          else
+            gh release create "$TAG" dist/X-Player.apk dist/SHA256SUMS.txt \
+              -R "${{ github.repository }}" \
+              --title "X Player v2.0.5 (Offline Release APK)" \
+              --latest \
+              --notes "Full R8-optimized, non-debuggable **Release** build of **X Player** (~${SIZE_MB} MB) — a completely offline, local-file-based Android music player built from Convx.
+
+          ### What's included
+          - **Build type:** Release (\`isDebuggable=false\`, R8 minified & resource-shrunk, signed)
+          - **App name:** \`X Player\` (\`com.convx.music\`)
+          - **Logo:** X keyboard keycap logo across launcher icons, adaptive variants, and in-app marks
+          - **Bottom navigation:** **Songs** and **Search** only
+          - **100% Offline:** Verified in CI via \`aapt2 dump permissions\` — \`INTERNET\`, \`ACCESS_NETWORK_STATE\`, \`CHANGE_WIFI_STATE\`, \`FOREGROUND_SERVICE_DATA_SYNC\`, and \`REQUEST_INSTALL_PACKAGES\` are completely absent. Plays local \`content://\` and \`file://\` audio files only.
+          - **UI:** Convx glass UI, player, themes, equalizer, lyrics viewer, and animations kept intact.
+
+          ### Install
+          1. If you previously installed \`X Player Debug\`, uninstall it first so you don't have two apps.
+          2. Download **\`X-Player.apk\`** directly on your phone and tap it to install (or run \`adb install -r X-Player.apk\`)."
+          fi
+
+      - name: Clean up signing keystore
+        if: always()
+        run: rm -f app/keystore/release.keystore
